@@ -1,0 +1,32 @@
+name: mobile
+on:
+  push:
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  FLUTTER_VERSION: "3.50.4"
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run: { working-directory: mobile }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+      # Unsigned: proves the app compiles. A store build needs the Apple Developer account.
+      - run: flutter build ios --release --no-codesign
+      - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app "$RUNNER_TEMP/memora-ios-unsigned.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: memora-ios-unsigned, path: "${{ runner.temp }}/memora-ios-unsigned.zip", retention-days: 7 }
