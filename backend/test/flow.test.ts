@@ -116,3 +116,10 @@ test('signing out ends the session, and wrong passwords fail', async () => {
   assert.equal((await call(u, 'DELETE', '/me')).statusCode, 204);
   assert.equal((await call(extra, 'GET', '/me')).statusCode, 401);
 });
+test('sign-in attempts are limited per address, and made-up tokens or addresses do not get around it', async () => {
+  const attempt = (ip: string, n: number) => api.inject({ method: 'POST', url: '/auth/login', payload: {}, headers: {
+    'x-forwarded-for': `198.51.100.${n}, ${ip}, 10.32.2.40`, 'cf-connecting-ip': `198.51.100.${n}`, authorization: `Bearer ${n}` } });
+  for (let i = 0; i < 30; i++) assert.equal((await attempt('203.0.113.1', i)).statusCode, 400);
+  assert.equal((await attempt('203.0.113.1', 31)).statusCode, 429);
+  assert.equal((await attempt('203.0.113.2', 1)).statusCode, 400);
+});

@@ -23,7 +23,15 @@ declare module 'fastify' { interface FastifyRequest { userId: string } }
 export async function build() {
   const f = Fastify({ logger: process.env.NODE_ENV === 'test' ? false : { redact: ['req.headers.authorization'] }, bodyLimit: 256 * 1024 });
   await mkdir(AUDIO_DIR, { recursive: true });
-  await f.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  // Signed-in people are counted separately, so a team on one Wi-Fi does not block itself.
+  // Sign-in routes are always counted by address, so a made-up token cannot dodge the limit.
+  // zrok appends "<visitor>, <its own proxy>" to x-forwarded-for, so only the last two entries can be trusted:
+  // anything before them was sent by the visitor.
+  await f.register(rateLimit, { max: 300, timeWindow: '1 minute', keyGenerator: (req) => {
+    const ip = String(req.headers['x-forwarded-for'] ?? '').split(',').at(-2)?.trim() || req.ip;
+    const token = /^\/(auth|oauth)\//.test(req.url) ? undefined : req.headers.authorization;
+    return token ? auth.sha256(token).toString('hex') : ip;
+  } });
   await f.register(multipart, { limits: { fileSize: 500 * 1024 * 1024, files: 1, fields: 10 } });
   f.setErrorHandler((e: Error & { statusCode?: number }, req, reply) => {
     if (e instanceof z.ZodError) return reply.code(400).send({ error: e.issues.map((i) => `${i.path.join('.') || 'request'}: ${i.message}`).join('; ') });
@@ -40,7 +48,7 @@ export async function build() {
     if (!user) return reply.code(401).send({ error: 'Please sign in.' });
     req.userId = user;
   };
-  const slow = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
+  const slow = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
 
   f.get('/health', async () => { await pool.query('select 1'); return { ok: true }; });
   f.post('/auth/register', slow, async (req, reply) => {
