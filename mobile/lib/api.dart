@@ -21,7 +21,8 @@ class Api extends ChangeNotifier {
   Api({http.Client? client, this.store = const FlutterSecureStorage()}) : _http = client ?? http.Client();
   final http.Client _http;
   final FlutterSecureStorage store;
-  String base = const String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:8080');
+  static const builtFor = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:8080');
+  String base = builtFor;
   String? _token;
   Json? me;
   bool onboarded = false;
@@ -32,7 +33,8 @@ class Api extends ChangeNotifier {
   String? get workspaceId => workspaces.where((w) => w['type'] == workspaceType).firstOrNull?['id'] as String?;
 
   Future<void> load() async {
-    base = await store.read(key: 'server') ?? base;
+    // An address typed into an older build must not outlive an update that points somewhere new.
+    if (await store.read(key: 'server_build') == builtFor) base = await store.read(key: 'server') ?? base;
     onboarded = await store.read(key: 'onboarded') == consentVersion;
     workspaceType = await store.read(key: 'workspace') ?? workspaceType;
     _token = await store.read(key: 'token');
@@ -52,6 +54,7 @@ class Api extends ChangeNotifier {
     if (u == null || !u.hasAuthority || !(u.isScheme('https') || u.isScheme('http'))) throw ApiError('Enter a full address, such as https://memora.example.com');
     base = url.trim().replaceAll(RegExp(r'/+$'), '');
     await store.write(key: 'server', value: base);
+    await store.write(key: 'server_build', value: builtFor);
   }
 
   void setWorkspace(String type) {

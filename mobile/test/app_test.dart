@@ -103,4 +103,14 @@ void main() {
     expect(dir.listSync(), isEmpty);
     expect(sent!.indexOf('name="consent"'), inInclusiveRange(0, sent!.indexOf('AUDIO')));
   });
+  test('a typed server address is kept, but not after an update built for another address', () async {
+    await Api().setServer('https://typed.example.com/');
+    final same = Api();
+    await same.load();
+    expect(same.base, 'https://typed.example.com');
+    FlutterSecureStorage.setMockInitialValues({'server': 'http://127.0.0.1:8080'});
+    final updated = Api();
+    await updated.load();
+    expect(updated.base, Api.builtFor);
+  });
 }
