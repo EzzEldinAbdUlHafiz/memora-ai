@@ -9,6 +9,7 @@ concurrency:
   cancel-in-progress: true
 env:
   FLUTTER_VERSION: "3.50.4"
+  API_URL: https://memora-team3.shares.zrok.io
 jobs:
   ios:
     runs-on: macos-latest
@@ -26,7 +27,9 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       # Unsigned: proves the app compiles. A store build needs the Apple Developer account.
-      - run: flutter build ios --release --no-codesign
+      - run: flutter build ios --release --no-codesign --dart-define=API_URL="$API_URL"
+      - name: Check the app contains the server address
+        run: grep -qaF "$API_URL" build/ios/iphoneos/Runner.app/Frameworks/App.framework/App
       - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app "$RUNNER_TEMP/memora-ios-unsigned.zip"
       - uses: actions/upload-artifact@v4
         with: { name: memora-ios-unsigned, path: "${{ runner.temp }}/memora-ios-unsigned.zip", retention-days: 7 }
