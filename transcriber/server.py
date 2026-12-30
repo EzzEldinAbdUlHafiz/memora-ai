@@ -7,6 +7,9 @@ from faster_whisper import WhisperModel
 MODEL = os.environ.get("WHISPER_MODEL", "deepdml/faster-whisper-large-v3-turbo-ct2")
 DEVICE = os.environ.get("WHISPER_DEVICE", "cuda")
 COMPUTE = os.environ.get("WHISPER_COMPUTE", "int8_float16" if DEVICE == "cuda" else "int8")
+# Whisper picks one language per recording and spells the other one phonetically.
+# This example, applied to every part, keeps English words in English letters inside Arabic speech.
+HINT = os.environ.get("WHISPER_HINT", "كلام مصري مختلط بالإنجليزي: عندنا meeting بكرة، والـ manager عايز الـ report على الـ email قبل الـ deadline.")
 lock = threading.Lock()
 
 
@@ -30,7 +33,7 @@ def transcribe(path):
     with lock:  # one job at a time; the GPU memory is freed afterwards for the language model
         model = WhisperModel(MODEL, device=DEVICE, compute_type=COMPUTE)
         try:
-            segments, info = model.transcribe(path, vad_filter=True, beam_size=5, condition_on_previous_text=False)
+            segments, info = model.transcribe(path, vad_filter=True, beam_size=5, condition_on_previous_text=False, hotwords=HINT or None)
             return {"language": info.language, "duration": round(info.duration, 2), "segments": merge(segments)}
         finally:
             del model
