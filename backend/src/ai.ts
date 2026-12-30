@@ -1,0 +1,34 @@
+import { openAsBlob } from 'node:fs';
+
+const OLLAMA = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434';
+const WHISPER = process.env.WHISPER_URL ?? 'http://127.0.0.1:8090';
+const LLM = process.env.LLM_MODEL ?? 'qwen3:4b';
+const EMBED = process.env.EMBED_MODEL ?? 'embeddinggemma';
+
+export type Segment = { start: number; end: number; text: string };
+
+async function call<T>(url: string, body: unknown, minutes: number): Promise<T> {
+  const raw = body instanceof Blob;
+  const r = await fetch(url, { method: 'POST', body: raw ? body : JSON.stringify(body), headers: { 'content-type': raw ? 'application/octet-stream' : 'application/json' }, signal: AbortSignal.timeout(minutes * 60_000) });
+  if (!r.ok) throw new Error(`${new URL(url).pathname} returned ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return r.json() as Promise<T>;
+}
+export async function transcribe(path: string) {
+  // The GPU has 4 GB, so the language model is unloaded before speech recognition starts.
+  await call(`${OLLAMA}/api/generate`, { model: LLM, keep_alive: 0 }, 1).catch(() => {});
+  return call<{ language: string; duration: number; segments: Segment[] }>(`${WHISPER}/transcribe`, await openAsBlob(path), 60);
+}
+/** Returns JSON constrained to the schema. Temperature 0 keeps answers close to the source. */
+export async function structured<T>(system: string, user: string, schema: object): Promise<T> {
+  const r = await call<{ message: { content: string } }>(`${OLLAMA}/api/chat`, {
+    model: LLM, stream: false, think: false, format: schema, keep_alive: '5m',
+    options: { temperature: 0, num_ctx: 8192 },
+    messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+  }, 10);
+  return JSON.parse(r.message.content) as T;
+}
+export async function embed(texts: string[], kind: 'query' | 'document'): Promise<string[]> {
+  const input = texts.map((t) => (kind === 'query' ? `task: search result | query: ${t}` : `title: none | text: ${t}`));
+  const r = await call<{ embeddings: number[][] }>(`${OLLAMA}/api/embed`, { model: EMBED, input }, 5);
+  return r.embeddings.map((v) => `[${v.join(',')}]`);
+}

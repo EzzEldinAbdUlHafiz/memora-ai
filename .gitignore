@@ -1,0 +1,11 @@
+node_modules/
+.env
+.venv/
+data/
+dist/
+*.log
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision

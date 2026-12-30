@@ -1,0 +1,18 @@
+name: memora
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: memora_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?run scripts/init-env.sh first}
+      POSTGRES_DB: memora
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["memora_db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U memora_owner -d memora"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  memora_db:
