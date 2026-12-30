@@ -21,14 +21,15 @@ export async function transcribe(path: string) {
 /** Returns JSON constrained to the schema. Temperature 0 keeps answers close to the source. */
 export async function structured<T>(system: string, user: string, schema: object): Promise<T> {
   const r = await call<{ message: { content: string } }>(`${OLLAMA}/api/chat`, {
-    model: LLM, stream: false, think: false, format: schema, keep_alive: '5m',
+    model: LLM, stream: false, think: false, format: schema, keep_alive: '30m',
     options: { temperature: 0, num_ctx: 8192 },
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
   }, 10);
   return JSON.parse(r.message.content) as T;
 }
 export async function embed(texts: string[], kind: 'query' | 'document'): Promise<string[]> {
+  // Runs on the CPU, so searching never pushes the language model off the GPU.
   const input = texts.map((t) => (kind === 'query' ? `task: search result | query: ${t}` : `title: none | text: ${t}`));
-  const r = await call<{ embeddings: number[][] }>(`${OLLAMA}/api/embed`, { model: EMBED, input }, 5);
+  const r = await call<{ embeddings: number[][] }>(`${OLLAMA}/api/embed`, { model: EMBED, input, keep_alive: '24h', options: { num_gpu: 0 } }, 5);
   return r.embeddings.map((v) => `[${v.join(',')}]`);
 }

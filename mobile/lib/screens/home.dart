@@ -91,6 +91,7 @@ class Memories extends StatefulWidget {
 
 class MemoriesState extends State<Memories> {
   List<Json>? sessions, hits;
+  List<Json> tips = [];
   String? error;
   Timer? poll, debounce;
   final query = TextEditingController();
@@ -106,8 +107,13 @@ class MemoriesState extends State<Memories> {
   Future<void> load() async {
     try {
       final r = await widget.api.list('/sessions', {'workspace_id': widget.workspaceId});
-      if (mounted) setState(() { sessions = r; error = null; });
+      final n = await widget.api.list('/suggestions', {'workspace_id': widget.workspaceId});
+      if (mounted) setState(() { sessions = r; tips = n; error = null; });
     } on ApiError catch (e) { if (mounted) setState(() => error = e.message); }
+  }
+  Future<void> dismiss(Json x) async {
+    setState(() => tips = [...tips]..remove(x));
+    try { await widget.api.call('POST', '/suggestions/${x['kind']}/${x['id']}/dismiss'); } on ApiError { if (mounted) unawaited(load()); }
   }
   void search(String q) {
     debounce?.cancel();
@@ -140,6 +146,15 @@ class MemoriesState extends State<Memories> {
             Text('${h['title']} · ${day(h['recorded_at'] as String)} · ${clock(h['start_s'] as num)}', style: muted),
           ]),
         ] else ...[
+          if (tips.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Worth following up', style: t.textTheme.titleMedium)),
+          for (final x in tips.take(3)) Card(color: t.colorScheme.primary.withValues(alpha: .08), clipBehavior: Clip.antiAlias, child: ListTile(
+            leading: Icon(x['kind'] == 'task' ? Icons.schedule_rounded : Icons.help_outline_rounded, color: t.colorScheme.primary),
+            title: Spoken(x['text'] as String, maxLines: 3),
+            subtitle: Text([if (x['kind'] == 'task') 'Not done yet' else 'Still undecided', x['assignee'], x['due_text'], day(x['recorded_at'] as String)].nonNulls.join(' · ')),
+            trailing: IconButton(tooltip: x['kind'] == 'task' ? 'Remind me in 3 days' : 'Dismiss', icon: const Icon(Icons.close_rounded), onPressed: () => dismiss(x)),
+            onTap: () => open(x['session_id'] as String, x['segment'] as int),
+          )),
+          if (tips.isNotEmpty && (sessions?.isNotEmpty ?? false)) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Recent', style: t.textTheme.titleMedium)),
           for (final i in waiting) _Tile(onTap: widget.queue.flush, children: [
             Text(i.error == null ? 'Uploading…' : 'Waiting to upload', style: t.textTheme.titleMedium),
             const SizedBox(height: 4),

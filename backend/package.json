@@ -10,7 +10,8 @@
     "test": "node --env-file=../.env --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "start": "node --env-file=../.env src/server.ts",
-    "worker": "node --env-file=../.env src/worker.ts"
+    "worker": "node --env-file=../.env src/worker.ts",
+    "eval": "node --env-file=../.env eval/run.ts"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.10",

@@ -144,6 +144,16 @@ export async function build() {
       const hits = await asUser(req.userId, (c) => memory.search(c, b.q, b.workspace_id, 8));
       return memory.answerFrom(b.q, hits);
     });
+    s.get('/suggestions', async (req) => {
+      const b = scope.parse(req.query);
+      return asUser(req.userId, (c) => memory.suggestions(c, b.workspace_id));
+    });
+    s.post('/suggestions/:kind/:id/dismiss', async (req, reply) => {
+      const p = z.object({ kind: z.enum(['task', 'undecided']), id }).parse(req.params);
+      const n = await asUser(req.userId, async (c) => (await c.query(p.kind === 'task'
+        ? "update tasks set snoozed_until = now() + interval '3 days' where id = $1" : 'update open_questions set dismissed_at = now() where id = $1', [p.id])).rowCount);
+      return n ? reply.code(204).send() : reply.code(404).send({ error: 'Suggestion not found.' });
+    });
     s.get('/tasks', async (req) => {
       const b = scope.extend({ status: z.enum(['open', 'done']).optional() }).parse(req.query);
       return asUser(req.userId, (c) => memory.todoSearch(c, b.q, b.workspace_id, b.status ?? null, 200));

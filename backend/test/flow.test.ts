@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 
 let extract: object, answer: object, failExtract = false, transcribed = 0;
-const vec = (t: string) => Array.from({ length: 768 }, (_, i) => (i === (/deployment/i.test(t) ? 0 : /database|migration/i.test(t) ? 1 : 2) ? 1 : 0));
+const vec = (t: string) => Array.from({ length: 768 }, (_, i) => (i === (/deploy/i.test(t) ? 0 : /database|migration/i.test(t) ? 1 : 2) ? 1 : 0));
 const ai = createServer(async (req, res) => {
   const parts: Buffer[] = [];
   for await (const p of req) parts.push(p as Buffer);
@@ -46,7 +46,7 @@ async function upload(u: User, over: Record<string, string> = {}, name = 'a.m4a'
 }
 let a: User, b: User;
 before(async () => {
-  extract = { title: 'Deployment', summary: 'خطة الـ deployment', decisions: [{ text: 'Deploy before Thursday', segment: 0 }, { text: 'INVENTED', segment: 99 }], tasks: [{ text: 'database migration', assignee: 'أحمد', due: null, segment: 1 }, { text: 'INVENTED', assignee: null, due: null, segment: -1 }] };
+  extract = { title: 'Deployment', summary: 'خطة الـ deployment', decisions: [{ text: 'Deploy before Thursday', segment: 0, kind: 'agreed' }, { text: 'INVENTED', segment: 99, kind: 'agreed' }, { text: 'Budget is a million', segment: 0, kind: 'agreed' }, { text: 'Deploy is slow', segment: 0, kind: 'status_or_problem' }, { text: 'Deploy window not settled', segment: 0, kind: 'undecided' }], tasks: [{ text: 'database migration', assignee: 'أحمد', due: null, segment: 1 }, { text: 'INVENTED', assignee: null, due: null, segment: -1 }] };
   a = await signUp(); b = await signUp();
 });
 after(async () => {
@@ -76,6 +76,14 @@ test('upload becomes a cited memory, audio is deleted, other users see nothing',
   assert.equal(good.found, true); assert.match(good.sources[0].text, /أحمد/);
   answer = { found: true, answer: 'made up', sources: [42] };
   assert.equal((await call(a, 'POST', '/ask', { q: 'deployment' })).json().found, false, 'uncited answer was shown');
+
+  const tips = (await call(a, 'GET', `/suggestions?workspace_id=${a.business}`)).json();
+  assert.deepEqual(tips.map((x: { kind: string; text: string }) => [x.kind, x.text]), [['undecided', 'Deploy window not settled'], ['task', 'database migration']]);
+  assert.match(tips[0].evidence, /deployment/);
+  assert.deepEqual((await call(b, 'GET', '/suggestions')).json(), []);
+  assert.equal((await call(b, 'POST', `/suggestions/undecided/${tips[0].id}/dismiss`)).statusCode, 404);
+  for (const x of tips) assert.equal((await call(a, 'POST', `/suggestions/${x.kind}/${x.id}/dismiss`)).statusCode, 204);
+  assert.deepEqual((await call(a, 'GET', '/suggestions')).json(), []);
 
   assert.deepEqual((await call(a, 'GET', `/search?q=deployment&workspace_id=${a.personal}`)).json(), [], 'business leaked into personal');
   assert.equal((await call(b, 'GET', `/sessions/${id}`)).statusCode, 404);
