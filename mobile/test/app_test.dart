@@ -65,6 +65,94 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  // A signed-in app on made-up data. "calls" collects everything it sends.
+  Future<List<String>> openApp(WidgetTester tester, {Size size = const Size(360, 780)}) async {
+    final calls = <String>[], quote = 'أحمد، ممكن تمسك الـ database migration؟ هخلصها بكرة.';
+    final task = {'id': 't1', 'text': 'Finish the migration', 'assignee': 'Ahmed', 'due_text': 'tomorrow', 'status': 'open', 'session_id': 's1', 'session_title': 'خطة الإصدار', 'recorded_at': '2026-12-29T10:00:00Z', 'segment': 0, 'start_s': 6, 'evidence': quote};
+    final memory = {'id': 's1', 'title': 'Release planning', 'recorded_at': '2026-12-29T10:00:00Z', 'duration_s': 60, 'audio_deleted_at': 'x', 'keep_audio': false, 'status': 'ready', 'stage': 'done', 'summary': 'A summary'};
+    tester.view.physicalSize = size; tester.view.devicePixelRatio = 1; addTearDown(tester.view.reset);
+    FlutterSecureStorage.setMockInitialValues({'onboarded': consentVersion, 'token': 't', 'me': jsonEncode(user('u1'))});
+    final api = Api(client: MockClient((r) async {
+      calls.add('${r.method} ${r.url.path} ${r.body}');
+      return ok(switch (r.url.path) {
+        '/me' => user('u1'), '/sessions' => [memory], '/tasks' => [task], '/suggestions' => [{...task, 'kind': 'task'}],
+        '/ask' => r.body.contains('price') ? {'found': false, 'answer': "I couldn't find this.", 'sources': <Json>[]} : {'found': true, 'answer': 'Ahmed will.', 'sources': [{'session_id': 's1', 'segment': 0, 'text': quote, 'title': 'Release planning', 'recorded_at': '2026-12-29T10:00:00Z', 'start_s': 6}]},
+        _ => {...memory, 'decisions': [{'id': 'd1', 'text': 'Use PostgreSQL', 'segment': 1}], 'tasks': [task], 'transcript': [{'segment': 0, 'start_s': 6, 'text': quote}, {'segment': 1, 'start_s': 30, 'text': 'We agreed on PostgreSQL'}]},
+      });
+    }));
+    await api.load();
+    final dir = Directory.systemTemp.createTempSync(); addTearDown(() => dir.deleteSync(recursive: true));
+    await tester.pumpWidget(MemoraApp(api: api, queue: UploadQueue(api, directory: dir)));
+    await tester.pumpAndSettle();
+    return calls;
+  }
+  Future<void> close(WidgetTester tester) async { await tester.pumpWidget(const SizedBox()); await tester.pump(const Duration(seconds: 5)); }
+
+  testWidgets('a note opens its proof in place, and the transcript opens at those words', (tester) async {
+    await openApp(tester);
+    await tester.tap(find.text('Release planning'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Marked), findsOneWidget);
+    expect(find.text('We agreed on PostgreSQL'), findsOneWidget, reason: 'the first note shows its proof');
+    await tester.tap(find.text('Finish the migration'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('أحمد، ممكن'), findsOneWidget);
+    expect(find.text('We agreed on PostgreSQL'), findsNothing);
+    await tester.ensureVisible(find.text('Open in transcript'));
+    await tester.tap(find.text('Open in transcript'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(Marked), matching: find.textContaining('أحمد، ممكن')), findsOneWidget);
+    expect(find.text('We agreed on PostgreSQL'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('ticking a task can be undone', (tester) async {
+    final calls = await openApp(tester);
+    await tester.tap(find.text('Tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Finish the migration'), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Finish the migration'), findsOneWidget);
+    expect(calls.where((c) => c.startsWith('PATCH')), ['PATCH /tasks/t1 {"status":"done"}', 'PATCH /tasks/t1 {"status":"open"}']);
+    await close(tester);
+  });
+
+  testWidgets('no answer never looks like an answer, and questions survive a change of tab', (tester) async {
+    await openApp(tester);
+    await tester.tap(find.text('Ask'));
+    await tester.pumpAndSettle();
+    for (final q in ['Who has it?', 'What was the price?']) {
+      await tester.enterText(find.byType(TextField), q);
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ask'));
+    await tester.pumpAndSettle();
+    expect(find.text('Not in your personal memories'), findsOneWidget);
+    expect(find.byType(Marked), findsOneWidget, reason: 'only the real answer has marked words');
+    await tester.tap(find.text('Business'));
+    await tester.pumpAndSettle();
+    expect(find.text('Who has it?'), findsNothing, reason: 'workspaces stay separate');
+    await close(tester);
+  });
+
+  testWidgets('a wide screen shows the memory beside the list', (tester) async {
+    await openApp(tester, size: const Size(1024, 700));
+    await tester.tap(find.text('Release planning'));
+    await tester.pumpAndSettle();
+    expect(find.text('Release planning'), findsNWidgets(2));
+    expect(find.text('Search what was said'), findsOneWidget);
+    await close(tester);
+  });
+
+  test('an Arabic title cannot scramble the date beside it', () => expect(apart('خطة'), '\u2068خطة\u2069'));
+
   test('an offline recording is kept, uploaded with consent, and never sent from another account', () async {
     var online = false, id = 'u1', uploads = 0;
     String? sent;

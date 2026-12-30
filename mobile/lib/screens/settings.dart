@@ -24,45 +24,64 @@ class _SettingsState extends State<Settings> {
     try { final r = await widget.api.list('/connections'); if (mounted) setState(() => connections = r); } on ApiError { /* the section stays empty */ }
   }
   Future<void> act(Future<void> Function() f) async {
-    try { await f(); } on ApiError catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message))); }
+    try { await f(); } on ApiError catch (e) { if (mounted) say(context, e.message); }
   }
   Future<bool> confirm(String title, String body, String action) async => await showDialog<bool>(context: context, builder: (d) => AlertDialog(
-    title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(d, true), child: Text(action))],
+    title: Text(title), content: Text(body), actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')), TextButton(style: TextButton.styleFrom(foregroundColor: action == 'Sign out' ? null : d.color.error), onPressed: () => Navigator.pop(d, true), child: Text(action))],
   )) ?? false;
+
+  Widget row(String label, VoidCallback onTap, {bool divided = false, bool opens = false, Color? color}) => Line(divided: divided, onTap: onTap,
+    trailing: opens ? Padding(padding: const EdgeInsets.only(top: 12, right: 14), child: Icon(Icons.chevron_right_rounded, color: context.color.outline)) : null, children: [Text(label, style: TextStyle(color: color))]);
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context), api = widget.api, me = api.me;
-    final mcp = '${api.base}/mcp';
-    Widget heading(String x) => Padding(padding: const EdgeInsets.fromLTRB(16, 24, 16, 4), child: Text(x, style: t.textTheme.titleSmall?.copyWith(color: t.colorScheme.primary)));
-    return ListView(padding: const EdgeInsets.only(bottom: 32), children: [
-      ListTile(leading: const Icon(Icons.person_outline), title: Text(me?['name'] as String? ?? ''), subtitle: Text(me?['email'] as String? ?? '')),
-      heading('Summary language'),
-      Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: SegmentedButton<String>(
-        segments: const [ButtonSegment(value: 'auto', label: Text('As spoken')), ButtonSegment(value: 'ar', label: Text('العربية')), ButtonSegment(value: 'en', label: Text('English'))],
-        selected: {me?['summary_language'] as String? ?? 'auto'},
-        onSelectionChanged: (s) => act(() async { await api.call('PATCH', '/me', body: {'summary_language': s.first}); await api.refreshMe(); }),
-      )),
-      heading('AI assistants'),
-      ListTile(leading: const Icon(Icons.link), title: const Text('Connect an assistant'), subtitle: Text('Add this address in Claude or another assistant, then sign in.\n$mcp'), isThreeLine: true, trailing: IconButton(tooltip: 'Copy address', icon: const Icon(Icons.copy_rounded), onPressed: () async {
-        await Clipboard.setData(ClipboardData(text: mcp));
-        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Address copied')));
-      })),
-      for (final c in connections) ListTile(leading: const Icon(Icons.smart_toy_outlined), title: Text(c['name'] as String), subtitle: Text('Can read all your workspaces · connected ${day(c['created_at'] as String)}'), trailing: TextButton(
-        onPressed: () => act(() async { await api.call('DELETE', '/connections/${c['id']}'); await load(); }), child: const Text('Disconnect'),
-      )),
-      heading('Privacy'),
-      ListTile(leading: const Icon(Icons.shield_outlined), title: const Text('Privacy policy'), onTap: () => openLegal(context, 'privacy')),
-      ListTile(leading: const Icon(Icons.description_outlined), title: const Text('Terms of use'), onTap: () => openLegal(context, 'terms')),
-      heading('Account'),
-      ListTile(leading: const Icon(Icons.logout), title: const Text('Sign out'), onTap: () async {
-        final n = widget.queue.items.length;
-        if (n == 0 || await confirm('Sign out?', '$n recording${n == 1 ? ' has' : 's have'} not been uploaded. They stay on this phone until you sign in again.', 'Sign out')) await api.signOut();
-      }),
-      ListTile(leading: Icon(Icons.delete_forever_outlined, color: t.colorScheme.error), title: Text('Delete account', style: TextStyle(color: t.colorScheme.error)), onTap: () async {
-        if (!await confirm('Delete your account?', 'This permanently deletes your account, both workspaces and every memory in them.', 'Delete everything')) return;
-        await act(() async { await api.deleteAccount(); for (final i in [...widget.queue.items]) { await widget.queue.remove(i.audio); } });
-      }),
-    ]);
+    final text = context.text, c = context.color, api = widget.api;
+    return Scaffold(appBar: AppBar(title: const Text('Settings')), body: SafeArea(top: false, child: Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 680), child: ListenableBuilder(listenable: api, builder: (context, _) {
+      final me = api.me, mcp = '${api.base}/mcp', language = me?['summary_language'] as String? ?? 'auto';
+      return ListView(padding: const EdgeInsets.only(bottom: 32), children: [
+        Line(children: [Text(me?['name'] as String? ?? '', style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w500)), Text(me?['email'] as String? ?? '', style: text.bodySmall)]),
+        const Heading('Write summaries in'),
+        Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 0), child: DecoratedBox(decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)), child: Padding(padding: const EdgeInsets.all(3), child: Row(children: [
+          for (final (value, name) in const [('auto', 'As spoken'), ('ar', 'العربية'), ('en', 'English')]) Expanded(child: Semantics(button: true, selected: language == value, child: GestureDetector(
+            behavior: HitTestBehavior.opaque, onTap: () => act(() async { await api.call('PATCH', '/me', body: {'summary_language': value}); await api.refreshMe(); }),
+            child: AnimatedContainer(duration: context.motion(160), constraints: const BoxConstraints(minHeight: 44), alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(color: language == value ? c.surfaceBright : c.surfaceBright.withValues(alpha: 0), borderRadius: BorderRadius.circular(9)),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(name, style: text.bodyMedium?.copyWith(fontWeight: language == value ? FontWeight.w600 : null, color: language == value ? null : c.onSurfaceVariant)))),
+          ))),
+        ])))),
+        const Heading('AI assistants'),
+        Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Add this address in Claude or another assistant, then sign in. It can read your memories, never change them.', style: text.bodyMedium?.copyWith(color: c.onSurfaceVariant)),
+          const SizedBox(height: 8),
+          DecoratedBox(decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)), child: Row(children: [
+            const SizedBox(width: 14), Expanded(child: Text(mcp, style: text.bodySmall?.copyWith(color: c.onSurface))),
+            IconButton(tooltip: 'Copy address', icon: const Icon(Icons.copy_rounded, size: 20), onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: mcp));
+              if (context.mounted) say(context, 'Address copied');
+            }),
+          ])),
+        ])),
+        for (final x in connections) Line(
+          trailing: Padding(padding: const EdgeInsets.only(right: 8), child: TextButton(onPressed: () async {
+            if (!await confirm('Disconnect ${x['name']}?', 'It will no longer be able to read your memories. You can connect it again later.', 'Disconnect')) return;
+            await act(() async { await api.call('DELETE', '/connections/${x['id']}'); await load(); });
+          }, child: const Text('Disconnect'))),
+          children: [Text(x['name'] as String, style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w500)), Text('Reads both workspaces, connected ${onDay(x['created_at'] as String)}', style: text.bodySmall)],
+        ),
+        const Heading('Privacy'),
+        row('Privacy policy', () => openLegal(context, 'privacy'), opens: true),
+        row('Terms of use', () => openLegal(context, 'terms'), opens: true, divided: true),
+        row('Open-source licences', () => showLicensePage(context: context, applicationName: 'MEMORA AI'), opens: true, divided: true),
+        const Heading('Account'),
+        row('Sign out', () async {
+          final n = widget.queue.items.length;
+          if (n == 0 || await confirm('Sign out?', '$n recording${n == 1 ? ' has' : 's have'} not been uploaded. They stay on this phone until you sign in again.', 'Sign out')) await api.signOut();
+        }),
+        row('Delete account', () async {
+          if (!await confirm('Delete your account?', 'This permanently deletes your account, both workspaces and every memory in them.', 'Delete everything')) return;
+          await act(() async { await api.deleteAccount(); for (final i in [...widget.queue.items]) { await widget.queue.remove(i.audio); } });
+        }, divided: true, color: c.error),
+      ]);
+    })))));
   }
 }

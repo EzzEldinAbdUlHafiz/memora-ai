@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -8,6 +10,7 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* { yield LicenseEntryWithLineBreaks(const ['IBM Plex Sans'], await rootBundle.loadString('assets/fonts/OFL.txt')); });
   final api = Api();
   await api.load();
   runApp(MemoraApp(api: api, queue: UploadQueue(api)));
