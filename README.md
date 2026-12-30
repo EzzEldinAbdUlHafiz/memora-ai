@@ -13,7 +13,7 @@ Records or uploads conversations, turns them into searchable memories, and answe
 Needs Docker, Node 24, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) and an NVIDIA GPU with 4 GB (or set `WHISPER_DEVICE=cpu`).
 
 ```bash
-ollama pull qwen3:4b && ollama pull embeddinggemma
+ollama pull qwen3:4b-instruct && ollama pull embeddinggemma
 ./scripts/init-env.sh            # random local passwords in .env
 docker compose up -d --wait
 cd backend && npm ci && npm run migrate && npm test

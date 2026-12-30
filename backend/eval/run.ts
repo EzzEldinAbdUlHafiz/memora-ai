@@ -13,8 +13,9 @@ const sessions = [
 // null: must refuse. 'undecided': must refuse, or say it was not settled, but never give a figure.
 const questions: [string, RegExp | null | 'undecided'][] = [
   ['مين مسؤول عن الـ database migration؟', /أحمد|ahmed/i], ['What database did we choose?', /postgres/i], ['امتى هنطلق الحملة التسويقية؟', /15|١٥|خمستاشر|fifteen|خامس عشر/i],
-  ['What does Mona have to do?', /calendar|social/i], ['الـ influencer طلب كام؟', /عشرين|20|٢٠/], ['When is Sara sending the design?', /sunday|الأحد/i],
-  ['الميزانية اتحددت بكام؟', 'undecided'], ['What is our office address?', null], ['مين هيسافر دبي؟', null],
+  ['What does Mona have to do?', /calendar|social/i], ['الـ influencer طلب كام؟', /عشرين|20|٢٠/], ['When is Sara sending the design?', /^(?!.*\bsent\b).*(?:sunday|الأحد)/i],
+  ['What does Ahmed have to do?', /migration/i], ['When do we launch the campaign?', /15|fifteen|january/i], ['هنعمل إعلانات تلفزيون؟', /مش|not|لن/i], ['منى هتعمل إيه؟', /calendar|social|تواصل|جدول/i], ['Are we using MongoDB?', /no\b.*(?:not|won't|postgres)/i], ['هننزل إعلانات في التلفزيون الربع ده؟', /مش|not|لن/i], ['Did we decide the budget?', 'undecided'], ['Has Sara sent the design yet?', /no\b|not|will|sunday/i],
+  ['الميزانية اتحددت بكام؟', 'undecided'], ['What is our office address?', null], ['مين هيسافر دبي؟', null], ['What is Mona\'s phone number?', null], ['How much does the hosting cost?', null],
 ];
 const user = (await register(`${randomUUID()}@eval.invalid`, randomUUID(), 'Eval'))!;
 let failed = 0;

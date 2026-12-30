@@ -7,16 +7,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 
-let extract: object, answer: object, failExtract = false, transcribed = 0;
+let kinds: string[], notes: string[], answer: object, failExtract = false, transcribed = 0;
 const vec = (t: string) => Array.from({ length: 768 }, (_, i) => (i === (/deploy/i.test(t) ? 0 : /database|migration/i.test(t) ? 1 : 2) ? 1 : 0));
 const ai = createServer(async (req, res) => {
+  // Labels each line, then rewrites one line at a time, then writes a title.
+  const reply = (body: { format: { properties: Record<string, object> }; messages: { content: string }[] }) => {
+    const form = body.format.properties, said = body.messages.at(-1)!.content.split('Line: ').at(-1)!;
+    const out = form.lines ? { lines: [...kinds.map((kind, i) => ({ line: i + 1, kind })), { line: 99, kind: 'decision' }] } : form.titles ? { titles: ['Deployment plan', 'x', 'y'] } : { note: notes[/window/.test(said) ? 2 : /deployment/.test(said) ? 0 : 1] };
+    send({ message: { content: JSON.stringify(out) } });
+  };
   const parts: Buffer[] = [];
   for await (const p of req) parts.push(p as Buffer);
   const send = (b: object, code = 200) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(b)); };
-  if (req.url === '/transcribe') { transcribed++; return send({ language: 'ar', duration: 12, segments: [{ start: 0, end: 6, text: 'محتاجين نخلص الـ deployment قبل يوم الخميس' }, { start: 6, end: 12, text: 'وأحمد مسؤول عن database migration' }] }); }
+  if (req.url === '/transcribe') { transcribed++; return send({ language: 'ar', duration: 12, segments: [{ start: 0, end: 6, text: 'محتاجين نخلص الـ deployment قبل يوم الخميس' }, { start: 6, end: 12, text: 'وأحمد مسؤول عن database migration' }, { start: 12, end: 15, text: 'والـ window بتاع الـ deployment لسه مقررناهوش' }] }); }
   const body = JSON.parse(Buffer.concat(parts).toString() || '{}');
   if (req.url === '/api/embed') return send({ embeddings: body.input.map(vec) });
-  if (req.url === '/api/chat') return body.format.properties.found ? send({ message: { content: JSON.stringify(answer) } }) : failExtract ? send({ error: 'x' }, 500) : send({ message: { content: JSON.stringify(extract) } });
+  if (req.url === '/api/chat') return body.format.properties.found ? send({ message: { content: JSON.stringify(answer) } }) : failExtract ? send({ error: 'x' }, 500) : reply(body);
   send({});
 });
 await new Promise<void>((r) => ai.listen(0, '127.0.0.1', r));
@@ -46,7 +52,7 @@ async function upload(u: User, over: Record<string, string> = {}, name = 'a.m4a'
 }
 let a: User, b: User;
 before(async () => {
-  extract = { title: 'Deployment', summary: 'خطة الـ deployment', decisions: [{ text: 'Deploy before Thursday', segment: 0, kind: 'agreed' }, { text: 'INVENTED', segment: 99, kind: 'agreed' }, { text: 'Budget is a million', segment: 0, kind: 'agreed' }, { text: 'Deploy is slow', segment: 0, kind: 'status_or_problem' }, { text: 'Deploy window not settled', segment: 0, kind: 'undecided' }], tasks: [{ text: 'database migration', assignee: 'أحمد', due: null, segment: 1 }, { text: 'INVENTED', assignee: null, due: null, segment: -1 }] };
+  kinds = ['decision', 'task', 'undecided']; notes = ['Deploy before Thursday', 'أحمد | - | database migration', 'Deploy window not settled'];
   a = await signUp(); b = await signUp();
 });
 after(async () => {
@@ -76,6 +82,9 @@ test('upload becomes a cited memory, audio is deleted, other users see nothing',
   assert.equal(good.found, true); assert.match(good.sources[0].text, /أحمد/);
   answer = { found: true, answer: 'made up', sources: [42] };
   assert.equal((await call(a, 'POST', '/ask', { q: 'deployment' })).json().found, false, 'uncited answer was shown');
+
+  answer = { found: true, answer: 'الـ deployment يوم الجمعة', sources: [1] };
+  assert.equal((await call(a, 'POST', '/ask', { q: 'امتى الـ deployment؟' })).json().found, false, 'an answer with a day nobody said was shown');
 
   const tips = (await call(a, 'GET', `/suggestions?workspace_id=${a.business}`)).json();
   assert.deepEqual(tips.map((x: { kind: string; text: string }) => [x.kind, x.text]), [['undecided', 'Deploy window not settled'], ['task', 'database migration']]);

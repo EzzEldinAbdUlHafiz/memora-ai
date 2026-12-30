@@ -2,7 +2,7 @@ import { openAsBlob } from 'node:fs';
 
 const OLLAMA = process.env.OLLAMA_URL ?? 'http://127.0.0.1:11434';
 const WHISPER = process.env.WHISPER_URL ?? 'http://127.0.0.1:8090';
-const LLM = process.env.LLM_MODEL ?? 'qwen3:4b';
+const LLM = process.env.LLM_MODEL ?? 'qwen3:4b-instruct';
 const EMBED = process.env.EMBED_MODEL ?? 'embeddinggemma';
 
 export type Segment = { start: number; end: number; text: string };
@@ -22,7 +22,8 @@ export async function transcribe(path: string) {
 export async function structured<T>(system: string, user: string, schema: object): Promise<T> {
   const r = await call<{ message: { content: string } }>(`${OLLAMA}/api/chat`, {
     model: LLM, stream: false, think: false, format: schema, keep_alive: '30m',
-    options: { temperature: 0, num_ctx: 8192 },
+    // 4096 keeps the model on a 4 GB graphics card. Every call uses the same size, because changing it reloads the model.
+    options: { temperature: 0, num_ctx: 4096 },
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
   }, 10);
   return JSON.parse(r.message.content) as T;
@@ -32,4 +33,10 @@ export async function embed(texts: string[], kind: 'query' | 'document'): Promis
   const input = texts.map((t) => (kind === 'query' ? `task: search result | query: ${t}` : `title: none | text: ${t}`));
   const r = await call<{ embeddings: number[][] }>(`${OLLAMA}/api/embed`, { model: EMBED, input, keep_alive: '24h', options: { num_gpu: 0 } }, 5);
   return r.embeddings.map((v) => `[${v.join(',')}]`);
+}
+/** The text closest in meaning to the question. */
+export async function nearest(q: string, texts: string[]): Promise<string> {
+  const [a, ...rest] = (await Promise.all([embed([q], 'query'), embed(texts, 'document')])).flat().map((v) => JSON.parse(v) as number[]);
+  const score = rest.map((v) => v.reduce((sum, x, i) => sum + x * a[i], 0)); // these vectors all have length 1
+  return texts[score.indexOf(Math.max(...score))];
 }
