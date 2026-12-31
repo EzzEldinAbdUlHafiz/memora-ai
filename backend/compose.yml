@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: memora-db
+    restart: unless-stopped
+    ports: ["127.0.0.1:5440:5432"]
+    environment:
+      POSTGRES_DB: memora
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${MEMORA_POSTGRES_PASSWORD:?run "memora init" first}
+    volumes: [db:/var/lib/postgresql/data]
+    mem_limit: 300m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d memora"]
+      interval: 2s
+      retries: 30
+volumes:
+  db:

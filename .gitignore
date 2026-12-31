@@ -1,0 +1,19 @@
+# Secrets and local settings
+.env
+local.properties
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Flutter and Android build output
+app/build/
+.dart_tool/
+.gradle/
+
+# Evaluation clips (large, and some are under licences that do not allow sharing)
+backend/samples/
+
+*.log

@@ -1,0 +1,37 @@
+[project]
+name = "memora"
+version = "0.1.0"
+description = "MEMORA backend: accounts, uploads, transcription and search"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.170",
+  "uvicorn>=0.58",
+  "psycopg[binary,pool]>=3.3",
+  "procrastinate>=3.12",
+  "pydantic-settings>=2.16",
+  "pyjwt[crypto]>=2.15",
+  "httpx>=0.29",
+  "av>=19",
+  "numpy>=2",
+  "onnxruntime>=1.32",
+]
+
+[project.scripts]
+memora = "memora.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/memora"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]

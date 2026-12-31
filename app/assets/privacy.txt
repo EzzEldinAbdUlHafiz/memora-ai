@@ -1,0 +1,26 @@
+Privacy policy
+Last updated 30 December 2026
+
+What we collect
+Your name, email and a protected form of your password. The recordings you make or upload, and the transcripts, summaries, decisions and tasks made from them.
+
+How we use it
+Only to give you your own searchable memory. We do not sell your data, show ads, or use your conversations to train AI models.
+
+Where it is processed
+Recordings are sent to the MEMORA AI server you are signed in to. Transcription, summaries and answers run on that server with AI models we host. Your conversations are not sent to outside AI companies.
+
+Recordings
+Your audio is deleted from the server as soon as it has been transcribed, unless you choose to keep it. The copy on your phone is deleted once it is uploaded. Transcripts stay until you delete them.
+
+Recording other people
+You must tell everyone and get their agreement before you record. The app asks you to confirm this every time.
+
+AI assistants
+If you connect an assistant such as Claude, it can read your memories but cannot change them. What it reads is then handled under that company's own privacy policy. You can disconnect it at any time in Settings.
+
+Your choices
+You can delete any memory, or your whole account, in the app. Deleting your account permanently removes your workspaces, recordings and memories.
+
+Security
+Each account can only reach its own workspaces, and this is enforced by the database. Your sign-in is kept in your phone's secure storage.
