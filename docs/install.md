@@ -138,10 +138,21 @@ and install it from the phone's Files app:
 adb push app/build/app/outputs/flutter-apk/app-release.apk /sdcard/Download/memora.apk
 ```
 
+### An iPhone, or any phone without a cable
+
+`adb reverse` is Android only. Other phones need an https address for the API:
+
+1. In `backend/.env`, set `MEMORA_DEV_LOGIN=false` and restart the API. The test sign-in has no
+   password, so it must never be reachable from outside.
+2. Run `cloudflared tunnel --url http://127.0.0.1:8000`. It prints an address.
+3. In the app, on the sign-in page, tap the server icon at the top right and enter that address.
+
+The address changes every time the tunnel restarts. The computer must stay on and online.
+
 ### First recording
 
-Open MEMORA, agree to the terms, and sign in with any email (this is the test sign-in; there is no
-password). Tap **Record**, confirm everyone agreed, speak, stop, and give the recording a name. On a
+Open MEMORA, agree to the terms, and create an account with an email and a password.
+Tap **Record**, confirm everyone agreed, speak, stop, and give the recording a name. On a
 laptop processor, the transcript takes about as long as the recording lasted.
 
 ## 4. Connect Claude
@@ -161,7 +172,7 @@ claude mcp add --transport http --scope user memora http://127.0.0.1:8000/mcp \
 ### claude.ai
 
 claude.ai needs a public https address. This opens a free Cloudflare tunnel to the MCP server only;
-the phone API and the test sign-in are not reachable through it.
+the phone API is not reachable through it.
 
 1. Download [cloudflared](https://github.com/cloudflare/cloudflared/releases) for Windows to
    `D:\tools\cloudflared\cloudflared.exe` (or change the path at the top of the script).

@@ -86,17 +86,17 @@ class SignIn extends StatefulWidget {
 
 class _SignInState extends State<SignIn> {
   final form = GlobalKey<FormState>();
-  final email = TextEditingController();
-  bool busy = false;
+  final email = TextEditingController(), password = TextEditingController();
+  bool creating = true, busy = false, hidden = true;
   String? error;
   @override
-  void dispose() { email.dispose(); super.dispose(); }
+  void dispose() { email.dispose(); password.dispose(); super.dispose(); }
 
   Future<void> submit() async {
     if (busy || !form.currentState!.validate()) return;
     setState(() { busy = true; error = null; });
     try {
-      await widget.api.signIn(email.text);
+      await widget.api.signIn(email.text, password.text, create: creating);
       TextInput.finishAutofillContext();
     } on ApiError catch (e) {
       if (mounted) setState(() => error = e.message);
@@ -121,14 +121,20 @@ class _SignInState extends State<SignIn> {
       body: SafeArea(child: Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: AutofillGroup(child: Form(key: form, child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 24), children: [
         const Align(alignment: Alignment.centerLeft, child: Logo()),
         const SizedBox(height: 16),
-        Semantics(header: true, child: Text('Sign in', style: t.textTheme.headlineMedium)),
-        const SizedBox(height: 8),
-        Text('Test server: your email is enough, there is no password.', style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        Semantics(header: true, child: Text(creating ? 'Create your account' : 'Sign in', style: t.textTheme.headlineMedium)),
         const SizedBox(height: 24),
-        TextFormField(controller: email, decoration: const InputDecoration(labelText: 'Email'), keyboardType: TextInputType.emailAddress, autocorrect: false, onFieldSubmitted: (_) => submit(), autofillHints: const [AutofillHints.email], validator: (v) => v!.contains('@') ? null : 'Enter a valid email'),
+        TextFormField(controller: email, decoration: const InputDecoration(labelText: 'Email'), keyboardType: TextInputType.emailAddress, autocorrect: false, textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.email], validator: (v) => RegExp(r'^\s*[^@\s]+@[^@\s]+\s*$').hasMatch(v!) ? null : 'Enter a valid email'),
+        const SizedBox(height: 16),
+        TextFormField(
+          controller: password, obscureText: hidden, autocorrect: false, enableSuggestions: false, onFieldSubmitted: (_) => submit(), autofillHints: [creating ? AutofillHints.newPassword : AutofillHints.password],
+          decoration: InputDecoration(labelText: 'Password', helperText: creating ? 'At least 10 characters' : null, suffixIcon: IconButton(tooltip: hidden ? 'Show password' : 'Hide password', onPressed: () => setState(() => hidden = !hidden), icon: Icon(hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined))),
+          validator: (v) => creating && v!.length < 10 ? 'Use at least 10 characters' : v!.isEmpty ? 'Enter your password' : null,
+        ),
         if (error != null) Padding(padding: const EdgeInsets.only(top: 14), child: Semantics(liveRegion: true, child: Text(error!, style: TextStyle(color: t.colorScheme.error)))),
         const SizedBox(height: 24),
-        Press(child: FilledButton(onPressed: busy ? null : submit, child: Text(busy ? 'Please wait…' : 'Sign in'))),
+        Press(child: FilledButton(onPressed: busy ? null : submit, child: Text(busy ? 'Please wait…' : creating ? 'Create account' : 'Sign in'))),
+        const SizedBox(height: 8),
+        TextButton(onPressed: busy ? null : () => setState(() { creating = !creating; error = null; }), child: Text(creating ? 'I already have an account' : 'Create an account')),
       ])))))),
     );
   }

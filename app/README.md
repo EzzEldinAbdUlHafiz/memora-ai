@@ -52,5 +52,5 @@ screen is locked.
 ## Not working yet
 
 - **Ask** shows a message that the server does not do this yet.
-- **Sign-in** is the backend's test sign-in: an email and no password.
+- **A forgotten password** cannot be reset: the backend sends no email.
 - **iOS** has not been built or run from this project.

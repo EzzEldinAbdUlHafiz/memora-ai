@@ -71,6 +71,7 @@ Results so far are in [../docs/measurements.md](../docs/measurements.md).
 
 ## Before real users
 
-- Set `MEMORA_DEV_LOGIN=false` and fill in the Google and Apple client IDs.
-- Put the API behind HTTPS, with a rate limit on sign-in.
+- Set `MEMORA_DEV_LOGIN=false`. People sign in with an email and password; Google and Apple also
+  need client IDs.
+- Put the API behind HTTPS. Password tries are limited per email and per client, in memory.
 - Keep the audio folder and the database on an encrypted disk, and back the database up.

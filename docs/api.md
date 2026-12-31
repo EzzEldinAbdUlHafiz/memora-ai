@@ -10,8 +10,10 @@ Every route except sign-in and `/health` needs `Authorization: Bearer <token>`. 
 
 | Route | Does |
 | --- | --- |
+| `POST /v1/auth/register` | Makes an account from `email` and `password` (at least 10 characters). Returns `access_token`. `email_taken` if it exists. |
+| `POST /v1/auth/login` | Signs in with `email` and `password`. Returns `access_token`. After 10 wrong tries in 15 minutes: `too_many_attempts`. |
 | `POST /v1/auth/google`, `/v1/auth/apple` | Sign in with the provider's ID token. Returns `access_token`. Needs client IDs in `.env`. |
-| `POST /v1/auth/dev` | Test sign-in with an email alone. Only exists when `MEMORA_DEV_LOGIN=true`, and the API refuses to start that way on a public address. |
+| `POST /v1/auth/dev` | Test sign-in with an email alone. Only exists when `MEMORA_DEV_LOGIN=true`, the API refuses to start that way on a public address, and requests that came through a tunnel are refused. |
 | `POST /v1/auth/logout` | Ends this token. |
 | `GET /v1/me` | The user and their Personal and Business workspace IDs. |
 | `DELETE /v1/me` | Deletes the account and everything in it. |

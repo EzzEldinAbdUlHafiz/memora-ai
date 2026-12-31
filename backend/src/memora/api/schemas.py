@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class IdToken(BaseModel):
@@ -13,6 +13,20 @@ class IdToken(BaseModel):
 
 class DevLogin(BaseModel):
     email: str
+
+
+class SignIn(BaseModel):
+    email: str = Field(max_length=200, pattern=r"^\s*[^@\s]+@[^@\s]+\s*$")
+    password: str = Field(min_length=1, max_length=200)
+
+    @field_validator("email")
+    @classmethod
+    def _same_however_typed(cls, email: str) -> str:
+        return email.strip().lower()
+
+
+class Register(SignIn):
+    password: str = Field(min_length=10, max_length=200)
 
 
 class AccessToken(BaseModel):

@@ -97,6 +97,9 @@ class Api extends ChangeNotifier {
   }
 
   static const _plain = {
+    'wrong_email_or_password': 'Wrong email or password.',
+    'email_taken': 'This email already has an account. Sign in instead.',
+    'too_many_attempts': 'Too many tries. Wait 15 minutes and try again.',
     'session_not_found': 'This memory no longer exists.',
     'workspace_not_found': 'Workspace not found.',
     'audio_too_large': 'This recording is too large.',
@@ -157,9 +160,8 @@ class Api extends ChangeNotifier {
   }
   Future<List<Json>> list(String path, [Map<String, String?> query = const {}]) async => ((await call('GET', path, query: query)) as List).cast<Json>();
 
-  /// Test sign-in: this server takes an email alone, and only from this same machine.
-  Future<void> signIn(String email) async {
-    final r = await _raw('POST', '/auth/dev', body: {'email': email.trim()}) as Json;
+  Future<void> signIn(String email, String password, {bool create = false}) async {
+    final r = await _raw('POST', create ? '/auth/register' : '/auth/login', body: {'email': email.trim(), 'password': password}) as Json;
     _token = r['access_token'] as String;
     try { await refreshMe(); } catch (_) { _token = null; rethrow; }
     await store.write(key: 'token', value: _token);

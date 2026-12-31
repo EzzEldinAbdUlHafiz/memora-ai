@@ -52,6 +52,13 @@ def client(database):
     return TestClient(create_app())
 
 
+@pytest.fixture(autouse=True)
+def fresh_attempts():
+    from memora.passwords import attempts
+
+    attempts.clear()
+
+
 @pytest.fixture
 def sign_in(client):
     """Signs in a new user and returns their id, request headers and workspace ids."""

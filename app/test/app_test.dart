@@ -35,7 +35,43 @@ void main() {
     expect(button().onPressed, isNotNull);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('your email is enough'), findsOneWidget);
+    expect(find.text('Create your account'), findsOneWidget);
+  });
+
+  testWidgets('an account is made with a password, and a taken email leads to signing in', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({'onboarded': consentVersion});
+    final asked = <String>[];
+    var signedIn = false;
+    final api = Api(client: MockClient((r) async {
+      if (r.method == 'POST') asked.add('${r.url.path} ${r.body}');
+      if (r.url.path == '/v1/auth/register') return ok({'detail': 'email_taken'}, 409);
+      if (r.url.path == '/v1/auth/login') { signedIn = true; return ok({'access_token': 't'}); }
+      if (r.url.path == '/v1/me') return ok(user('u1'));
+      return ok(<dynamic>[]);
+    }));
+    await api.load();
+    await tester.pumpWidget(MemoraApp(api: api, queue: UploadQueue(api)));
+    final email = find.widgetWithText(TextFormField, 'Email'), password = find.widgetWithText(TextFormField, 'Password');
+    await tester.enterText(email, 'm@test.invalid');
+    await tester.enterText(password, 'short');
+    await tester.tap(find.text('Create account'));
+    await tester.pump();
+    expect(find.text('Use at least 10 characters'), findsOneWidget);
+    expect(asked, isEmpty);
+    await tester.enterText(password, 'long enough now');
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    expect(find.text('This email already has an account. Sign in instead.'), findsOneWidget);
+    expect(api.signedIn, isFalse);
+    await tester.tap(find.text('I already have an account'));
+    await tester.pump();
+    expect(tester.widget<EditableText>(find.descendant(of: password, matching: find.byType(EditableText))).obscureText, isTrue);
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect((signedIn, api.signedIn), (true, true));
+    expect(asked.last, '/v1/auth/login {"email":"m@test.invalid","password":"long enough now"}');
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('recording cannot start until everyone has agreed', (tester) async {
@@ -170,14 +206,14 @@ void main() {
     var online = false, id = 'u1', uploads = 0;
     final sent = <String>[];
     final api = Api(client: MockClient((r) async {
-      if (r.url.path == '/v1/auth/dev') return ok({'access_token': 't'});
+      if (r.url.path == '/v1/auth/login') return ok({'access_token': 't'});
       if (r.url.path == '/v1/me') return ok(user(id));
       if (!online) throw const SocketException('offline');
       uploads++;
       sent.add('${r.method} ${r.url.path.replaceAll(RegExp('[0-9a-f-]{36}'), 'ID')} ${utf8.decode(r.bodyBytes)}');
       return ok({'status': 'uploading'});
     }));
-    await api.signIn('m@test.invalid');
+    await api.signIn('m@test.invalid', 'a long password');
     final dir = await Directory.systemTemp.createTemp('memora');
     addTearDown(() => dir.delete(recursive: true));
     final q = UploadQueue(api, directory: dir);

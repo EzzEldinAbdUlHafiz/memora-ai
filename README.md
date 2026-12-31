@@ -94,8 +94,8 @@ export and the webhook.
 
 Not built yet:
 
-- **Real sign-in.** The app uses a test sign-in (email, no password) that only works from the same
-  computer. Google and Apple sign-in exist in the backend but need client IDs.
+- **Google and Apple sign-in.** They exist in the backend but need client IDs. The app signs in with
+  an email and password; a forgotten password cannot be reset yet.
 - **Questions in the app.** The app's Ask tab has nothing behind it; ask the assistant instead.
 - **Who said what.** Transcripts do not separate speakers. A task gets an owner only when the
   transcript names the person.

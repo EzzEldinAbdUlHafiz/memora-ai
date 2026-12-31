@@ -15,7 +15,7 @@ MEMORA_GOOGLE_CLIENT_IDS=[]
 MEMORA_APPLE_CLIENT_IDS=[]
 
 # Signs anyone in by email, without a password. Never switch this on for a public server.
-MEMORA_DEV_LOGIN=true
+MEMORA_DEV_LOGIN=false
 """
 
 
@@ -42,7 +42,7 @@ def main() -> None:
     )
     public.add_argument("--port", type=int, default=8001)
     token = commands.add_parser(
-        "mcp-token", help="print a new assistant (MCP) token for a test sign-in email"
+        "mcp-token", help="print a new assistant (MCP) token for the account with this email"
     )
     token.add_argument("email")
     args = parser.parse_args()
@@ -69,10 +69,13 @@ def main() -> None:
 
         run_worker()
     elif args.command == "mcp-token":
-        from . import auth
+        from . import auth, passwords
 
+        if account := passwords.account(args.email.strip().lower()):
+            print(auth.new_token(account["id"], "mcp"))
+            return
         if not settings().dev_login:
-            raise SystemExit("Test sign-in is off (MEMORA_DEV_LOGIN), so there is no such account.")
+            raise SystemExit("There is no account with this email. Create one in the app first.")
         print(auth.sign_in(f"dev|{args.email}", args.email, kind="mcp"))
     elif args.command == "mcp-public":
         import uvicorn

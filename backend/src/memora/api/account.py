@@ -2,9 +2,9 @@
 
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Request
 
-from .. import auth, storage
+from .. import auth, passwords, storage
 from ..auth import Bearer, CurrentUser
 from ..config import settings
 from ..db import as_user
@@ -14,6 +14,8 @@ from .schemas import (
     DevLogin,
     IdToken,
     Me,
+    Register,
+    SignIn,
 )
 
 router = APIRouter(prefix="/v1")
@@ -22,6 +24,22 @@ router = APIRouter(prefix="/v1")
 @router.post("/auth/logout", status_code=204)
 def sign_out(user_id: CurrentUser, credentials: Bearer) -> None:
     auth.sign_out(user_id, credentials.credentials)
+
+
+def _client(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+@router.post("/auth/register", status_code=201)
+def register(body: Register, request: Request) -> AccessToken:
+    user_id = passwords.register(body.email, body.password, _client(request))
+    return AccessToken(access_token=auth.new_token(user_id, "app"))
+
+
+@router.post("/auth/login")
+def login(body: SignIn, request: Request) -> AccessToken:
+    user_id = passwords.check(body.email, body.password, _client(request))
+    return AccessToken(access_token=auth.new_token(user_id, "app"))
 
 
 @router.post("/auth/{provider}")
@@ -54,5 +72,8 @@ def assistant_code(user_id: CurrentUser) -> AssistantCode:
     )
 
 
-def dev_sign_in(body: DevLogin) -> AccessToken:
+def dev_sign_in(body: DevLogin, request: Request) -> AccessToken:
+    # A tunnel to this computer looks local, but says who it is forwarding for.
+    if any("forwarded" in name or name == "cf-connecting-ip" for name in request.headers):
+        raise HTTPException(403, "test_sign_in_is_local_only")
     return AccessToken(access_token=auth.sign_in(f"dev|{body.email}", body.email))
